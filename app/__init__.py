@@ -48,6 +48,24 @@ def create_app(test_config: dict | None = None) -> Flask:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    @app.route("/api/filaments")
+    def list_filaments() -> list[dict]:
+        from app.services.filament_service import FilamentService
+
+        filaments = FilamentService.list_all()
+        return [
+            {
+                "id": f.id,
+                "name": f.name,
+                "brand": f.brand,
+                "type": f.material_type,
+                "color": f.color,
+                "weight_g": f.weight_g,
+                "remaining_g": f.remaining_g,
+            }
+            for f in filaments
+        ]
+
     return app
 
 

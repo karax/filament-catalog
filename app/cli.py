@@ -6,10 +6,9 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
-from app.core.greetings import build_greeting
-
 from app.storage.models import db
 from app import app as flask_app
+from app.services.filament_service import FilamentService
 
 app = typer.Typer(
     help="Catálogo de filamentos 3D.",
@@ -31,6 +30,57 @@ def db_init() -> None:
     with flask_app.app_context():
         db.create_all()
     console.print("[green]Base de dados inicializada com sucesso.[/green]")
+
+
+@app.command()
+def add(
+    name: str,
+    brand: str = typer.Option(None, "--brand", "-b"),
+    material: str = typer.Option("PLA", "--type", "-t"),
+    color: str = typer.Option(None, "--color", "-c"),
+    weight: float = typer.Option(1000.0, "--weight", "-w"),
+) -> None:
+    """Adiciona um novo filamento."""
+    with flask_app.app_context():
+        filament = FilamentService.create_filament(
+            name=name,
+            brand=brand,
+            material_type=material,
+            color=color,
+            weight_g=weight,
+        )
+        console.print(f"[green]Filamento adicionado: {filament.name} (ID: {filament.id})[/green]")
+
+
+@app.command()
+def list_all() -> None:
+    """Lista todos os filamentos."""
+    with flask_app.app_context():
+        filaments = FilamentService.list_all()
+        if not filaments:
+            console.print("Nenhum filamento encontrado.")
+            return
+
+        from rich.table import Table
+
+        table = Table(title="Catálogo de Filamentos")
+        table.add_column("ID", justify="right", style="cyan")
+        table.add_column("Nome", style="magenta")
+        table.add_column("Marca", style="green")
+        table.add_column("Tipo", style="yellow")
+        table.add_column("Cor", style="blue")
+        table.add_column("Restante (g)", justify="right", style="red")
+
+        for f in filaments:
+            table.add_row(
+                str(f.id),
+                f.name,
+                f.brand or "-",
+                f.material_type or "-",
+                f.color or "-",
+                f"{f.remaining_g:.1f}" if f.remaining_g is not None else "-",
+            )
+        console.print(table)
 
 
 @app.command()
