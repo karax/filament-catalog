@@ -42,7 +42,7 @@ services:
       FLASK_DEBUG: "0"
       DATABASE_URL: sqlite:////data/filament.db
     volumes:
-      - ./data:/data
+      - /DATA/AppData/filament-catalog:/data
     depends_on:
       - tailscale
     network_mode: service:tailscale
