@@ -8,8 +8,11 @@ from rich.console import Console
 
 from app.core.greetings import build_greeting
 
+from app.storage.models import db
+from app import app as flask_app
+
 app = typer.Typer(
-    help="Ferramenta pessoal local-first.",
+    help="Catálogo de filamentos 3D.",
     no_args_is_help=True,
 )
 console = Console()
@@ -23,15 +26,23 @@ def get_project_version() -> str:
 
 
 @app.command()
-def hello(name: str = typer.Argument("Estela")) -> None:
-    """Mostra uma saudação simples."""
-    console.print(build_greeting(name))
+def db_init() -> None:
+    """Inicializa a base de dados."""
+    with flask_app.app_context():
+        db.create_all()
+    console.print("[green]Base de dados inicializada com sucesso.[/green]")
 
 
 @app.command()
 def status() -> None:
     """Mostra o estado básico da ferramenta."""
-    console.print("OK: projeto operacional.")
+    try:
+        with flask_app.app_context():
+            # Tenta uma query simples
+            db.session.execute(db.text("SELECT 1"))
+        console.print("OK: projeto e base de dados operacionais.")
+    except Exception as e:
+        console.print(f"[red]Erro: {e}[/red]")
 
 
 @app.command()
