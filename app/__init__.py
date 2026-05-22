@@ -1,32 +1,25 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask
+from flask import Flask, send_from_directory
+from flask_wtf.csrf import CSRFProtect
 
+from app.api import api_bp
 from app.storage.models import db
 
 load_dotenv()
+
+csrf = CSRFProtect()
 
 
 def create_app(test_config: dict | None = None) -> Flask:
     """Flask application factory."""
     app = Flask(__name__, instance_relative_config=True)
 
-    # Configuração base
     database_url = os.environ.get("DATABASE_URL", "sqlite:///data/filament.db")
-
-    # Garante que o caminho da base de dados existe se for SQLite
-    if database_url.startswith("sqlite:///"):
-        db_path = database_url.replace("sqlite:///", "")
-        if db_path.startswith("/"):
-            # Caminho absoluto
-            os.makedirs(os.path.dirname(db_path), exist_ok=True)
-        else:
-            # Caminho relativo ao root do projeto ou instance path?
-            # Por padrão o Flask-SQLAlchemy trata relativo ao app.root_path ou instance_path.
-            pass
 
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("SECRET_KEY", "dev-secret-key"),
@@ -37,37 +30,43 @@ def create_app(test_config: dict | None = None) -> Flask:
     if test_config:
         app.config.from_mapping(test_config)
 
-    # Inicializa extensões
+    uri = app.config["SQLALCHEMY_DATABASE_URI"]
+    if uri.startswith("sqlite:///") and uri != "sqlite:///:memory:":
+        db_path = uri.replace("sqlite:///", "")
+        if db_path.startswith("/"):
+            try:
+                os.makedirs(os.path.dirname(db_path), exist_ok=True)
+            except PermissionError:
+                pass
+
     db.init_app(app)
+    csrf.init_app(app)
 
-    @app.route("/")
-    def index() -> str:
-        return "Filament Catalog API"
+    app.register_blueprint(api_bp)
+    csrf.exempt(api_bp)
 
-    @app.route("/health")
+    if not app.config.get("TESTING"):
+        with app.app_context():
+            db.create_all()
+
+    spa_dist = Path(app.root_path) / "static" / "dist"
+
+    @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.route("/api/filaments")
-    def list_filaments() -> list[dict]:
-        from app.services.filament_service import FilamentService
-
-        filaments = FilamentService.list_all()
-        return [
-            {
-                "id": f.id,
-                "name": f.name,
-                "brand": f.brand,
-                "type": f.material_type,
-                "color": f.color,
-                "weight_g": f.weight_g,
-                "remaining_g": f.remaining_g,
-            }
-            for f in filaments
-        ]
+    @app.get("/")
+    @app.get("/<path:path>")
+    def spa(path: str = ""):
+        if path and (spa_dist / path).is_file():
+            return send_from_directory(spa_dist, path)
+        index = spa_dist / "index.html"
+        if index.is_file():
+            return send_from_directory(spa_dist, "index.html")
+        return (
+            "SPA not built. Run `npm install && npm run build` in web/.",
+            200,
+            {"Content-Type": "text/plain"},
+        )
 
     return app
-
-
-# Alias para o Flask encontrar a app automaticamente
-app = create_app()

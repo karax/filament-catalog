@@ -1,33 +1,50 @@
 services:
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: filament-catalog-ts
+    hostname: ${TS_HOSTNAME:-filament-catalog}
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?Set TS_AUTHKEY in .env - generate at https://login.tailscale.com/admin/settings/keys}
+      TS_HOSTNAME: ${TS_HOSTNAME:-filament-catalog}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+      TS_EXTRA_ARGS: ${TS_EXTRA_ARGS:-}
+    volumes:
+      - ts-state:/var/lib/tailscale
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "tailscale", "status"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   app:
     build:
       context: .
       dockerfile: Dockerfile
       args:
         PYTHON_VERSION: "3.14"
-    container_name: "filament-catalog"
+        NODE_VERSION: "22"
+    container_name: filament-catalog
     working_dir: /app
     command: ["uv", "run", "flask", "run", "--host=0.0.0.0", "--port=8080"]
     env_file:
       - .env
     environment:
-      UV_CACHE_DIR: /tmp/uv-cache
-      UV_LINK_MODE: copy
       FLASK_APP: app
-      FLASK_DEBUG: 1
-    ports:
-      - "${APP_PORT:-8080}:8080"
+      FLASK_DEBUG: "0"
+      DATABASE_URL: sqlite:////data/filament.db
     volumes:
-      - .:/app
       - ./data:/data
-      - uv-cache:/tmp/uv-cache
-      - app-venv:/app/.venv
+    depends_on:
+      - tailscale
+    network_mode: service:tailscale
     restart: unless-stopped
-    network_mode: bridge
-    read_only: false
-    stdin_open: true
-    tty: true
 
 volumes:
-  uv-cache:
-  app-venv:
+  ts-state:

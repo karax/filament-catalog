@@ -6,9 +6,11 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
-from app.storage.models import db
-from app import app as flask_app
+from app import create_app
 from app.services.filament_service import FilamentService
+from app.storage.models import db
+
+flask_app = create_app()
 
 app = typer.Typer(
     help="Catálogo de filamentos 3D.",
