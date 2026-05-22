@@ -1,0 +1,12 @@
+.git
+.venv
+__pycache__
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.cache
+data
+.env
+*.sqlite
+*.db
+.DS_Store
