@@ -4,7 +4,7 @@ services:
     container_name: filament-catalog-ts
     hostname: ${TS_HOSTNAME:-filament-catalog}
     environment:
-      TS_AUTHKEY: ${TS_AUTHKEY:?Set TS_AUTHKEY in .env - generate at https://login.tailscale.com/admin/settings/keys}
+      TS_AUTHKEY: ${TS_AUTHKEY:-} # Removido o :? para evitar erro se não definido imediatamente
       TS_HOSTNAME: ${TS_HOSTNAME:-filament-catalog}
       TS_STATE_DIR: /var/lib/tailscale
       TS_USERSPACE: "false"
@@ -16,6 +16,8 @@ services:
     cap_add:
       - NET_ADMIN
       - NET_RAW
+    ports:
+      - "8080:8080" # Expor porta para acesso local no CasaOS
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "tailscale", "status"]
@@ -45,6 +47,26 @@ services:
       - tailscale
     network_mode: service:tailscale
     restart: unless-stopped
+    labels:
+      io.casaos.app.title: "Filament Catalog"
+      io.casaos.app.main_port: "8080"
+      io.casaos.app.icon: "https://cdn-icons-png.flaticon.com/512/3502/3502120.png"
 
 volumes:
   ts-state:
+
+x-casaos:
+  architectures:
+    - amd64
+    - arm64
+  main: app
+  description:
+    en_us: "Catalog for your 3D printer filaments"
+  tagline:
+    en_us: "Filament Catalog"
+  developer: "karax"
+  author: "karax"
+  icon: "https://cdn-icons-png.flaticon.com/512/3502/3502120.png"
+  port_map: "8080"
+  index: /
+
